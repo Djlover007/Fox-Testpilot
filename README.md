@@ -28,7 +28,7 @@ In der App siehst du alle Testprodukte und hakst ab, wofür du dich schon beworb
 
 ## Windows-Version
 `windows/` – Python-Programm (Playwright mit Edge/Chrome, Fenster mit tkinter), als `FoxTestpilot.exe` per GitHub Actions gebaut.
-Überwachung, Windows- und Discord-Meldungen, Personen mit eigenem Browser-Profil, Ausfüll-Hilfe, Auto-Modus mit Probelauf, eigene Seiten.
+Überwachung, Windows- und Discord-Meldungen, Personen mit eigenem Browser-Profil, Konto anlegen, Ausfüll-Hilfe, Auto-Modus mit Probelauf, eigene Seiten.
 Die Sicherung aus der Android-App lässt sich einspielen (ohne Passwörter).
 
 - Neueste EXE: unter Releases die neueste „Fox Testpilot Windows …“

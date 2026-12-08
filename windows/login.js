@@ -12,7 +12,7 @@ function mailField(root){var l=[].slice.call(root.querySelectorAll('input')).fil
   return vis(e)&&/email|e-mail|user|login/.test(k)&&e.type!=='password'&&!/search|newsletter/.test(k);});return l[0]||null;}
 var sent=false,runs=0;
 var t=setInterval(function(){try{
-  if(++runs>45||sent)return clearInterval(t);
+  if(++runs>45||sent||(window.__foxData&&window.__foxData.reg))return clearInterval(t);
   var pw=[].slice.call(document.querySelectorAll('input[type=password]')).filter(vis)[0];
   var onLogin=/login|auth|signin|anmeld/i.test(location.href);
   if(!pw){if(onLogin){var m0=mailField(document);if(m0&&!m0.value)setVal(m0,E);}return;}

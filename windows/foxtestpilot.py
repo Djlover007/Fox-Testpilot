@@ -143,6 +143,9 @@ class Worker(threading.Thread):
     def job_open(self, pid, url, product):
         self.eng.open_visible(self.app.snapshot(), pid, url, product)
 
+    def job_register(self, pid):
+        self.eng.open_register(self.app.snapshot(), pid)
+
     def job_reset(self, pid):
         self.eng.reset(pid)
 
@@ -624,6 +627,9 @@ class App:
             st.pack(anchor="w")
             self.acc[s["key"]] = (e, pw, lbl, st)
         ttk.Button(right, text="Anmelde-Status prüfen", command=self.check_login).pack(anchor="w", pady=(12, 0))
+        ttk.Label(right, text="Noch kein Konto? Oben E-Mail und ein neues Passwort speichern, dann „Konto anlegen“ und auf der Seite „Neu registrieren“ wählen. Häkchen, Bestätigungs-Code und Absenden machst du selbst.",
+                  style="Muted.TLabel", wraplength=330).pack(anchor="w", pady=(16, 6))
+        ttk.Button(right, text="Konto anlegen", style="Accent.TButton", command=self.register_account).pack(anchor="w")
 
     def build_settings(self):
         outer = self.scrollable(self.tab_set)
@@ -1117,6 +1123,13 @@ class App:
 
     def open_browser(self, url):
         self.worker.submit("open", self.cfg["active"], url, None)
+
+    def register_account(self):
+        if engine.reg_data(self.snapshot(), self.cfg["active"]) is None:
+            messagebox.showinfo(APP_NAME, "Bitte zuerst bei myMediaMarkt E-Mail und neues Passwort eintragen und speichern.")
+            return
+        self.worker.submit("register", self.cfg["active"])
+        self.log("Öffne die Registrierung mit Ausfüll-Hilfe")
 
     def check_login(self):
         for _e, _p, _l, st in self.acc.values():

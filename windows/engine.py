@@ -285,6 +285,32 @@ def fill_data(cfg, pid, product, url, auto_aid=None, probe=False):
     return prof
 
 
+# Konto anlegen: Das Passwort darf nur auf diese Seiten (gemeinsames Konto von MediaMarkt und Saturn)
+REG_HOSTS = ("mediamarkt.de", "saturn.de", "mediamarktsaturn.com")
+REG_URL = SHOPS[0]["account"]
+
+
+def reg_data(cfg, pid):
+    """Daten zum Konto anlegen, oder None, wenn E-Mail und Passwort noch nicht gespeichert sind."""
+    accounts = person(cfg, pid).get("accounts", {})
+    for s in SHOPS:  # E-Mail und Passwort immer vom selben Konto nehmen
+        a = accounts.get(s["key"]) or {}
+        pw = decrypt_pw(a.get("pw", ""))
+        if a.get("email") and pw:
+            data = fill_data(cfg, pid, None, "")
+            data.update({"reg": True, "email": a["email"], "pw": pw})
+            return data
+    return None
+
+
+def reg_script(data, fill_js):
+    """Ausfüll-Skript für die Registrierung. Auf fremden Seiten (auch in Rahmen) wird das Passwort entfernt."""
+    return ("window.__foxData=" + json.dumps(data, ensure_ascii=False) + ";\n"
+            "if(location.protocol!=='https:'||!" + json.dumps(list(REG_HOSTS)) +
+            ".some(function(h){return location.hostname===h||location.hostname.endsWith('.'+h);}))"
+            "delete window.__foxData.pw;\n" + fill_js)
+
+
 class Engine:
     """Läuft komplett in EINEM Thread (Playwright-Vorgabe)."""
 
@@ -610,6 +636,17 @@ class Engine:
         if product is not None:
             page.add_init_script("window.__foxData=" + json.dumps(fill_data(cfg, pid, product, url), ensure_ascii=False) + ";\n" + self.fill_js)
         page.goto(url, wait_until="domcontentloaded", timeout=60000)
+        self.show(page)
+        return page
+
+    def open_register(self, cfg, pid):
+        """Registrierung öffnen und ausfüllen. Häkchen, Code und Absenden macht die Person selbst."""
+        data = reg_data(cfg, pid)
+        if data is None:
+            return None
+        page = self.browser(pid, cfg).new_page()
+        page.add_init_script(reg_script(data, self.fill_js))
+        page.goto(REG_URL, wait_until="domcontentloaded", timeout=60000)
         self.show(page)
         return page
 
