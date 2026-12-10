@@ -75,6 +75,11 @@ jobs:
       - name: APK umbenennen
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Fox-Testpilot.apk
 
+      - name: Mit neuem Schlüssel signieren
+        env:
+          FOX_SIGN_PASSWORD: ${{ secrets.FOX_SIGN_PASSWORD }}
+        run: bash signing/fox-sign.sh Fox-Testpilot.apk fox-testpilot.keystore foxpilot123 fox signing/fox-testpilot-2026.p12
+
       - name: Release veröffentlichen
         uses: softprops/action-gh-release@v2
         with:
