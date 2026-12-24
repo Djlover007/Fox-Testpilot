@@ -77,6 +77,13 @@ public class FoxToolsPlugin extends Plugin {
             r.put("persons", new JSArray(persons.toString()));
             r.put("active", PilotChecker.activePerson(getContext()));
             r.put("appliedAll", all);
+            JSObject texts = new JSObject();
+            for (int i = 0; i < persons.length(); i++) {
+                String pid = persons.getJSONObject(i).optString("id");
+                texts.put(pid, JSObject.fromJSONObject(PilotChecker.getTexts(getContext(), pid)));
+            }
+            r.put("textsAll", texts);
+            r.put("ended", JSObject.fromJSONObject(PilotChecker.endedRounds(getContext())));
             r.put("notifications", PilotChecker.notificationsAllowed(getContext()));
             r.put("background", PilotChecker.backgroundOn(getContext()));
             r.put("interval", PilotChecker.intervalMinutes(getContext()));
@@ -277,6 +284,7 @@ public class FoxToolsPlugin extends Plugin {
         i.putExtra("url", call.getString("url", PilotChecker.PAGE));
         i.putExtra("name", call.getString("name", ""));
         i.putExtra("register", Boolean.TRUE.equals(call.getBoolean("register", false)));
+        i.putExtra("aid", call.getString("aid", ""));
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         getContext().startActivity(i);
         call.resolve();
@@ -385,13 +393,66 @@ public class FoxToolsPlugin extends Plugin {
             org.json.JSONArray rest = new org.json.JSONArray();
             for (int i = 0; i < a.length(); i++) if (!active.equals(a.getJSONObject(i).optString("id"))) rest.put(a.getJSONObject(i));
             Accounts.clearPerson(getContext(), active);
-            PilotChecker.prefs(getContext()).edit().remove("profile" + PilotChecker.sfx(active)).remove("applied" + PilotChecker.sfx(active)).commit();
+            PilotChecker.prefs(getContext()).edit().remove("profile" + PilotChecker.sfx(active)).remove("applied" + PilotChecker.sfx(active))
+                    .remove("ptexts" + PilotChecker.sfx(active)).commit();
             savePersons(rest, rest.getJSONObject(0).optString("id"));
             logoutBrowser();
             getState(call);
         } catch (Exception e) {
             call.reject(e.getMessage());
         }
+    }
+
+    /** Eigenen Bewerbungstext für ein Produkt speichern (leer = löschen). pid leer = gewählte Person. */
+    @PluginMethod
+    public void setText(PluginCall call) {
+        try {
+            String pid = call.getString("pid", "");
+            if (pid == null || pid.isEmpty()) pid = PilotChecker.activePerson(getContext());
+            String aid = call.getString("aid", "");
+            if (aid == null || aid.isEmpty()) {
+                call.reject("Produkt fehlt");
+                return;
+            }
+            String text = call.getString("text", "");
+            JSONObject entry = null;
+            if (text != null && !text.trim().isEmpty()) {
+                entry = new JSONObject();
+                entry.put("text", text.trim());
+                for (String k : new String[] { "a1", "a2", "a3", "short", "name" }) entry.put(k, call.getString(k, ""));
+                entry.put("time", System.currentTimeMillis());
+            }
+            PilotChecker.setText(getContext(), pid, aid, entry);
+            getState(call);
+        } catch (Exception e) {
+            call.reject("Speichern fehlgeschlagen: " + e.getMessage());
+        }
+    }
+
+    private String pendingTab = null;
+
+    /** Tippen auf eine Meldung („app:apps“) öffnet die App auf dieser Seite, auch wenn sie schon läuft. */
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        super.handleOnNewIntent(intent);
+        if (intent != null && intent.getStringExtra("foxTab") != null) pendingTab = intent.getStringExtra("foxTab");
+    }
+
+    @PluginMethod
+    public void takeTab(PluginCall call) {
+        String t = pendingTab;
+        pendingTab = null;
+        try {
+            if (t == null && getActivity() != null && getActivity().getIntent() != null) {
+                Intent i = getActivity().getIntent();
+                t = i.getStringExtra("foxTab");
+                i.removeExtra("foxTab");
+            }
+        } catch (Exception ignored) {
+        }
+        JSObject r = new JSObject();
+        r.put("tab", t == null ? "" : t);
+        call.resolve(r);
     }
 
     @PluginMethod
@@ -511,6 +572,7 @@ public class FoxToolsPlugin extends Plugin {
                 p.put("profile", new JSONObject(sp.getString("profile" + sfx, "{}")));
                 p.put("applied", new JSONObject(sp.getString("applied" + sfx, "{}")));
                 p.put("info", new JSONObject(sp.getString("ainfo" + sfx, "{}")));
+                p.put("texts", new JSONObject(sp.getString("ptexts" + sfx, "{}")));
                 JSONObject mails = new JSONObject();
                 for (String[] s : Accounts.SHOPS) mails.put(s[0], Accounts.emailOf(getContext(), id, s[0]));
                 p.put("emails", mails);
@@ -551,6 +613,7 @@ public class FoxToolsPlugin extends Plugin {
                 e.putString("profile" + sfx, p.optJSONObject("profile") == null ? "{}" : p.optJSONObject("profile").toString());
                 e.putString("applied" + sfx, p.optJSONObject("applied") == null ? "{}" : p.optJSONObject("applied").toString());
                 e.putString("ainfo" + sfx, p.optJSONObject("info") == null ? "{}" : p.optJSONObject("info").toString());
+                e.putString("ptexts" + sfx, p.optJSONObject("texts") == null ? "{}" : p.optJSONObject("texts").toString());
                 JSONObject mails = p.optJSONObject("emails");
                 if (mails != null) for (String[] s : Accounts.SHOPS) {
                     if (!mails.optString(s[0]).isEmpty()) Accounts.setEmailOf(getContext(), id, s[0], mails.optString(s[0]));

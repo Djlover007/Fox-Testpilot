@@ -7,7 +7,7 @@
   var D = window.__foxData || {};
   var count = 0, foundForm = false, sending = false, tries = 0, filled = [];
   var FL = { email: "E-Mail", first: "Vorname", last: "Nachname", name: "Name", streetfull: "Straße + Nr.", street: "Straße", nr: "Hausnummer",
-    zip: "PLZ", city: "Ort", phone: "Telefon", birth: "Geburtsdatum", text: "Bewerbungstext", pw: "Passwort" };
+    zip: "PLZ", city: "Ort", phone: "Telefon", birth: "Geburtsdatum", text: "Bewerbungstext", textcut: "Bewerbungstext (auf die erlaubte Länge gekürzt)", pw: "Passwort" };
   var TOP = window.top === window;
 
   // Auto-Modus: Stand an die oberste Seite melden (das Formular kann in einem eingebetteten Rahmen stecken)
@@ -138,6 +138,13 @@
     return "";
   }
 
+  function shorten(t, max) {
+    var cut = t.slice(0, max), end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+    if (end > max * 0.6) return cut.slice(0, end + 1);
+    var sp = cut.lastIndexOf(" ");
+    return (sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,;:–-]+$/, "");
+  }
+
   function setVal(e, v, f) {
     filled.push([FL[f] || f || "Feld", String(v).length > 60 ? String(v).slice(0, 57) + "…" : String(v)]);
     var proto = e.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -177,8 +184,10 @@
       var hasNr = g.items.some(function (x) { return x.f === "nr"; });
       g.items.forEach(function (x) {
         if (x.e.value) return;
-        var v = x.f === "text" ? D.text : valueFor(x.f, x.e, hasNr);
-        if (v) setVal(x.e, String(v), x.f);
+        var v = x.f === "text" ? D.text : valueFor(x.f, x.e, hasNr), f = x.f;
+        // Bewerbungstext länger als das Feld erlaubt: am Satzende kürzen statt mitten im Wort abschneiden
+        if (v && f === "text" && x.e.maxLength > 0 && String(v).length > x.e.maxLength) { v = shorten(String(v), x.e.maxLength); f = "textcut"; }
+        if (v) setVal(x.e, String(v), f);
       });
       foundForm = true;
       autoSend(g, roots[groups.indexOf(g)]);

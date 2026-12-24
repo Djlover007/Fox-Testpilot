@@ -26,6 +26,10 @@ In der App siehst du alle Testprodukte und hakst ab, wofür du dich schon beworb
 
 **Discord:** Unter Einstellungen → Discord eine Webhook-Adresse einfügen; alle Meldungen kommen dann zusätzlich in den Kanal (auf Wunsch mit @everyone beim Start). Die Adresse bleibt nur auf dem Handy.
 
+**Eigener Text pro Produkt:** Bei jedem Produkt „✍️ Text“ – drei kurze Fragen (Wofür nutzen? Was hast du bisher? Wer im Haushalt?) ergeben einen Entwurf, den man anpasst. Ohne eigenen Text fragt „Bewerben“ zuerst nach; vor dem Auto-Modus zeigt eine Vorab-Prüfung, welche Bewerbungen noch den Standardtext hätten oder gleiche Texte haben. Zu lange Texte werden im Formular am Satzende gekürzt.
+
+**Nach der Bewerbungsphase:** Ist eine Runde vorbei, erinnert die App am Abend und eine Woche später daran, die E-Mails (auch den Spam-Ordner) zu prüfen – nur solange noch Bewerbungen ohne Ergebnis offen sind. Die Meldung öffnet direkt „Bewerbungen“.
+
 ## Windows-Version
 `windows/` – Python-Programm (Playwright mit Edge/Chrome, Fenster mit tkinter), als `FoxTestpilot.exe` per GitHub Actions gebaut.
 Überwachung, Windows- und Discord-Meldungen, Personen mit eigenem Browser-Profil, Ausfüll-Hilfe, Auto-Modus mit Probelauf, eigene Seiten.

@@ -261,7 +261,170 @@ def discord_send(hook, title, body, url=None, ping=False):
 
 
 # ---------- Ausfüll-Daten ----------
-def fill_data(cfg, pid, product, url, auto_aid=None, probe=False):
+
+# ---------- Eigener Bewerbungstext pro Produkt (gleiche Regeln wie in der Android-App) ----------
+# (Teil im Produktnamen ohne Umlaute wie in der Adresse, Wort, Artikel im Text, Kategorie)
+NOUNS = [
+    ("saugroboter", "Saugroboter", "den", "clean"), ("wischroboter", "Wischroboter", "den", "clean"), ("saugwischer", "Saugwischer", "den", "clean"),
+    ("akkusauger", "Akkusauger", "den", "clean"), ("nass-trockensauger", "Nass-Trockensauger", "den", "clean"), ("staubsauger", "Staubsauger", "den", "clean"),
+    ("fernseher", "Fernseher", "den", "tv"), ("oled", "Fernseher", "den", "tv"), ("qled", "Fernseher", "den", "tv"), ("beamer", "Beamer", "den", "tv"),
+    ("projektor", "Projektor", "den", "tv"), ("soundbar", "Soundbar", "die", "audio"), ("kopfhorer", "Kopfhörer", "den", "audio"), ("earbuds", "Earbuds", "die", "audio"),
+    ("lautsprecher", "Lautsprecher", "den", "audio"), ("speaker", "Lautsprecher", "den", "audio"),
+    ("pizzaofen", "Pizzaofen", "den", "kitchen"), ("heissluftfritteuse", "Heißluftfritteuse", "die", "kitchen"), ("airfryer", "Airfryer", "den", "kitchen"),
+    ("kaffeevollautomat", "Kaffeevollautomaten", "den", "kitchen"), ("kaffeemaschine", "Kaffeemaschine", "die", "kitchen"), ("kuchenmaschine", "Küchenmaschine", "die", "kitchen"),
+    ("standmixer", "Standmixer", "den", "kitchen"), ("mixer", "Mixer", "den", "kitchen"), ("toaster", "Toaster", "den", "kitchen"), ("wasserkocher", "Wasserkocher", "den", "kitchen"),
+    ("minibackofen", "Minibackofen", "den", "kitchen"), ("backofen", "Backofen", "den", "kitchen"), ("mikrowelle", "Mikrowelle", "die", "kitchen"),
+    ("multifunktionsdrucker", "Multifunktionsdrucker", "den", "print"), ("drucker", "Drucker", "den", "print"),
+    ("router", "Router", "den", "net"), ("repeater", "Repeater", "den", "net"), ("mesh", "Mesh-System", "das", "net"),
+    ("smartwatch", "Smartwatch", "die", "wear"), ("fitnesstracker", "Fitnesstracker", "den", "wear"), ("glasses", "Brille", "die", "wear"), ("brille", "Brille", "die", "wear"),
+    ("ipad", "iPad", "das", "pc"), ("iphone", "iPhone", "das", "pc"), ("notebook", "Notebook", "das", "pc"), ("laptop", "Laptop", "den", "pc"),
+    ("tablet", "Tablet", "das", "pc"), ("monitor", "Monitor", "den", "pc"), ("smartphone", "Smartphone", "das", "pc"),
+    ("waschmaschine", "Waschmaschine", "die", "home"), ("trockner", "Trockner", "den", "home"), ("kuhlschrank", "Kühlschrank", "den", "home"), ("geschirrspuler", "Geschirrspüler", "den", "home"),
+    ("rasierer", "Rasierer", "den", "care"), ("zahnburste", "Zahnbürste", "die", "care"), ("haartrockner", "Haartrockner", "den", "care"), ("fohn", "Föhn", "den", "care"),
+]
+CAT = {
+    "clean": ("unsere Wohnung jeden Tag sauber zu halten, auch mit Haustier", "einen alten Staubsauger, der kaum noch Kraft hat", "leben wir zu viert, das Gerät würde täglich gefordert"),
+    "tv": ("abends Filme, Serien und Fußball in bester Qualität zu schauen", "einen acht Jahre alten Fernseher ohne HDR", "schauen wir fast jeden Abend gemeinsam"),
+    "audio": ("unterwegs, beim Sport und zu Hause Musik und Podcasts zu hören", "einfache Kopfhörer, deren Akku schnell leer ist", "hören wir alle viel Musik"),
+    "kitchen": ("fast jeden Tag frisch für die Familie zu kochen", "einen alten Backofen, der ewig zum Vorheizen braucht", "kochen wir fast täglich für vier Personen"),
+    "print": ("Unterlagen, Formulare und Schulsachen zu drucken und zu scannen", "einen Drucker, dessen Patronen ständig leer sind", "drucken wir jede Woche mehrere Seiten"),
+    "net": ("in allen Räumen und im Garten stabiles WLAN zu haben", "einen Router, dessen WLAN im Obergeschoss abbricht", "sind ständig Handys, Fernseher und Konsole gleichzeitig online"),
+    "wear": ("Sport, Schlaf und Schritte im Alltag im Blick zu behalten", "nur eine einfache Uhr ohne smarte Funktionen", "achten wir alle auf mehr Bewegung"),
+    "pc": ("zu arbeiten, Fotos zu bearbeiten und abends zu streamen", "einen Laptop, der langsam und laut geworden ist", "nutzen wir ihn für Arbeit und Schule"),
+    "home": ("den Haushalt für die ganze Familie zu erledigen", "ein altes Gerät, das bald ersetzt werden muss", "fällt jeden Tag viel Wäsche und Geschirr an"),
+    "care": ("mich jeden Morgen schnell und gründlich fertig zu machen", "ein altes Gerät, das nicht mehr richtig funktioniert", "nutzen wir es täglich"),
+    "any": ("es jeden Tag im Alltag zu nutzen", "ein älteres Gerät, das ich gerne ersetzen würde", "leben wir zu viert und würden es alle nutzen"),
+}
+PRON = {"den": "ihn", "die": "sie", "das": "es"}
+BRANDS = {"tp link": "TP-Link", "de longhi": "De'Longhi", "russell hobbs": "Russell Hobbs", "black decker": "Black+Decker", "lg": "LG", "jbl": "JBL", "hp": "HP",
+          "aeg": "AEG", "wmf": "WMF", "avm": "AVM", "msi": "MSI", "asus": "ASUS", "tcl": "TCL", "dji": "DJI", "jvc": "JVC", "ecovacs": "ECOVACS", "nzxt": "NZXT",
+          "benq": "BenQ", "iphone": "iPhone", "ipad": "iPad"}
+
+
+def noun_of(name):
+    low = (name or "").lower()
+    return next((n for n in NOUNS if n[0] in low), None)
+
+
+def short_name(name):
+    """Kurzer Name für den Text, z. B. „den Bosch Saugroboter“."""
+    w = (name or "").split()
+    if not w:
+        return "das Produkt"
+    two = (w[0] + " " + (w[1] if len(w) > 1 else "")).lower()
+    brand, used = (BRANDS[two], 2) if two in BRANDS else (BRANDS.get(w[0].lower(), w[0]), 1)
+    n = noun_of(name)
+    if n:
+        return f"{n[2]} {brand} {n[1]}"
+    return " ".join([brand] + [BRANDS.get(x.lower(), x) for x in w[used:used + 2]])
+
+
+def pron_of(name):
+    n = noun_of(name)
+    return PRON[n[2]] if n else "es"
+
+
+def examples(name):
+    n = noun_of(name)
+    return CAT[n[3] if n else "any"]
+
+
+def sentence(start, a):
+    a = re.sub(r"[.!?…\s]+$", "", (a or "").strip())
+    if not a:
+        return ""
+    if a.lower().startswith(start.lower()):  # Satzanfang nicht doppelt
+        a = a[len(start):].strip()
+    return f"{start} {a}."
+
+
+def make_draft(name, short, a1, a2, a3):
+    parts = [f"Sehr gerne würde ich {short or 'das Produkt'} ausgiebig testen.",
+             sentence(f"Nutzen würde ich {pron_of(name)}, um", a1),
+             sentence("Bisher habe ich", a2),
+             sentence("Bei uns im Haushalt", a3),
+             "Nach dem Test schreibe ich eine ehrliche, ausführliche Bewertung mit Fotos."]
+    return " ".join(x for x in parts if x)
+
+
+def own_text(p, aid):
+    o = (p.get("texts") or {}).get(aid) or {}
+    return (o.get("text") or "").strip()
+
+
+def norm_text(t, names=()):
+    s = (t or "").lower()
+    for n in names:
+        if n:
+            s = s.replace(n.lower(), "#")
+    s = s.replace("{produkt}", "#")
+    return re.sub(r"[^a-zäöüß0-9#]+", " ", s).strip()
+
+
+def text_issues(p, prods):
+    """Je Produkt-ID: None (eigener Text), ("std", "") oder ("dup", anderes Produkt)."""
+    texts, seen, out = p.get("texts") or {}, {}, {}
+    for pr in prods:
+        o = texts.get(pr["aid"]) or {}
+        if not (o.get("text") or "").strip():
+            out[pr["aid"]] = ("std", "")
+            continue
+        k = norm_text(o["text"], (pr["name"], o.get("short")))
+        if k in seen:
+            out[pr["aid"]] = ("dup", seen[k]["name"])
+            out.setdefault(seen[k]["aid"], ("dup", pr["name"]))
+        else:
+            seen[k] = pr
+    return out
+
+
+# ---------- Nach der Bewerbungsphase: E-Mails (auch Spam) prüfen und Ergebnis eintragen ----------
+def phase_ended(cfg, key, name, prev):
+    root = cfg.setdefault("state", {})
+    root.setdefault("ended", {})[key] = {"key": key, "name": name, "time": int(time.time() * 1000),
+                                          "start": (prev or {}).get("start", ""), "end": (prev or {}).get("end", "")}
+    now = datetime.now()
+    first = now.replace(hour=18, minute=0, second=0, microsecond=0) + timedelta(days=1 if now.hour >= 12 else 0)
+    tag = int(time.time())
+    rest = [r for r in root.get("resultReminders", []) if r.get("key") != key]
+    rest += [{"id": f"res:{key}:{tag}:{stage}", "key": key, "name": name, "stage": stage,
+              "at": int((first + timedelta(days=0 if stage == 1 else 6)).timestamp() * 1000)} for stage in (1, 7)]
+    root["resultReminders"] = rest
+    history(cfg, f"📬 {name}: Bewerbungsphase vorbei – die Auswahl kommt per E-Mail")
+
+
+def clear_ended(cfg, key):
+    root = cfg.setdefault("state", {})
+    if key in root.get("ended", {}):
+        root["ended"].pop(key, None)
+        root["resultReminders"] = [r for r in root.get("resultReminders", []) if r.get("key") != key]
+
+
+def open_results(cfg, shop_name):
+    """Bewerbungen ohne Ergebnis für diesen Shop (höchstens 45 Tage alt): (Anzahl, Text wie „Thorsten 3, Anna 2“)."""
+    total, parts, limit = 0, [], date.today() - timedelta(days=45)
+    multi = len(cfg["persons"]) > 1
+    for p in cfg["persons"]:
+        n = 0
+        for aid, o in (p.get("info") or {}).items():
+            if (o or {}).get("result"):
+                continue
+            shop = o.get("shop") or ("Saturn" if aid.startswith("s") else "MediaMarkt")
+            if shop != shop_name:
+                continue
+            try:
+                if datetime.strptime(o.get("date", ""), "%d.%m.%Y").date() < limit:
+                    continue
+            except ValueError:
+                pass
+            n += 1
+        if n:
+            total += n
+            parts.append(f"{p['label']} {n}" if multi else str(n))
+    return total, ", ".join(parts)
+
+
+def fill_data(cfg, pid, product, url, auto_aid=None, probe=False, text_aid=None):
     p = person(cfg, pid)
     prof = dict(p.get("profile") or {})
     name = (product or "").strip() or "das Testprodukt"
@@ -271,6 +434,9 @@ def fill_data(cfg, pid, product, url, auto_aid=None, probe=False):
         if t and any(k in low for k in keywords(prof.get(f"k{i}"))):
             text = t
             break
+    own = own_text(p, text_aid or auto_aid)  # eigener Text für genau dieses Produkt geht vor
+    if own:
+        text = own
     prof["text"] = text.replace("{produkt}", name)
     for i in (1, 2, 3):
         prof.pop(f"k{i}", None)
@@ -496,6 +662,12 @@ class Engine:
         st.update({"status": status, "start": fmt_ymd(start) if start else "", "end": fmt_ymd(end) if end else "",
                    "startYmd": start, "endYmd": end, "startAt": start_at, "endAt": end_at, "headline": headline(text), "products": products})
 
+        # Ende der Bewerbungsphase erkennen: vorher offen, jetzt nicht mehr
+        if status == "open":
+            clear_ended(cfg, key)
+        elif (prev or {}).get("status") == "open":
+            phase_ended(cfg, key, name, prev)
+
         notified = state.setdefault("notified", [])
         applied = person(cfg).get("applied", {})
         names = ", ".join(p["name"] for p in products[:4]) + (" …" if len(products) > 4 else "")
@@ -605,10 +777,10 @@ class Engine:
             return -1
 
     # ----- Sichtbarer Browser: Anmelden / Bewerben mit Ausfüll-Hilfe -----
-    def open_visible(self, cfg, pid, url, product=None):
+    def open_visible(self, cfg, pid, url, product=None, aid=None):
         page = self.browser(pid, cfg).new_page()
         if product is not None:
-            page.add_init_script("window.__foxData=" + json.dumps(fill_data(cfg, pid, product, url), ensure_ascii=False) + ";\n" + self.fill_js)
+            page.add_init_script("window.__foxData=" + json.dumps(fill_data(cfg, pid, product, url, text_aid=aid), ensure_ascii=False) + ";\n" + self.fill_js)
         page.goto(url, wait_until="domcontentloaded", timeout=60000)
         self.show(page)
         return page
@@ -727,6 +899,23 @@ def reminders(cfg, notify):
                 if today == due - timedelta(days=days) and datetime.now().hour >= 9 and k not in rem:
                     rem.append(k)
                     notify(title + who, f"{o.get('name', 'Testprodukt')} – Frist {due:%d.%m.}")
+    for r in list((cfg.get("state") or {}).get("resultReminders", [])):
+        if r.get("at", 0) > now or r["id"] in rem:
+            continue
+        rem.append(r["id"])
+        if now - r["at"] > 3 * 86400000:  # zu alt (Programm lief lange nicht) – nicht mehr melden
+            continue
+        n, who = open_results(cfg, r["name"])
+        if not n:
+            continue
+        count = f"Noch offen: {who}." if multi else ("1 Bewerbung ist noch offen." if n == 1 else f"{n} Bewerbungen sind noch offen.")
+        if r["stage"] == 1:
+            notify(f"📬 {r['name']}: Bewerbungsphase vorbei",
+                   f"Ausgewählte Testpiloten bekommen eine E-Mail. Schau in dein Postfach und auch in den Spam-Ordner. {count} Trag unter „Bewerbungen“ ein, ob du ausgewählt wurdest.")
+        else:
+            notify(f"📬 Schon Post von {r['name']}?",
+                   f"Falls noch keine E-Mail gekommen ist: Schau auch im Spam-Ordner nach. {count} Trag unter „Bewerbungen“ ein, ob du ausgewählt wurdest.")
+        history(cfg, f"📬 {r['name']}: Erinnerung – E-Mails prüfen ({n} offen)")
     del rem[:-200]
     return recheck
 
@@ -746,7 +935,7 @@ def import_backup(cfg, text):
             if mail:
                 accounts[s["key"]] = {"email": mail, "pw": (old.get("accounts", {}).get(s["key"]) or {}).get("pw", "")}
         persons.append({"id": pid, "label": p.get("label") or "Person", "profile": p.get("profile") or {},
-                        "accounts": accounts, "applied": p.get("applied") or {}, "info": p.get("info") or {}})
+                        "accounts": accounts, "applied": p.get("applied") or {}, "info": p.get("info") or {}, "texts": p.get("texts") or {}})
     cfg["persons"] = persons
     cfg["active"] = persons[0]["id"]
     if isinstance(data.get("custom"), list):
@@ -761,6 +950,6 @@ def export_backup(cfg):
     persons = []
     for p in cfg["persons"]:
         persons.append({"id": p["id"], "label": p["label"], "profile": p.get("profile", {}), "applied": p.get("applied", {}),
-                        "info": p.get("info", {}), "emails": {k: (v or {}).get("email", "") for k, v in (p.get("accounts") or {}).items()}})
+                        "info": p.get("info", {}), "texts": p.get("texts", {}), "emails": {k: (v or {}).get("email", "") for k, v in (p.get("accounts") or {}).items()}})
     return json.dumps({"app": "fox-testpilot", "v": 1, "persons": persons, "active": cfg.get("active"), "custom": cfg.get("custom", []),
                        "settings": {"interval": cfg.get("interval", 30), "alarm": cfg.get("alarm", False)}}, ensure_ascii=False)

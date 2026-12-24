@@ -281,6 +281,11 @@ public class ApplyActivity extends Activity {
     }
 
     static String buildScript(android.content.Context c, String product, String url, String autoAid, boolean probe, boolean reg) {
+        return buildScript(c, product, url, autoAid, probe, reg, autoAid);
+    }
+
+    /** textAid: Produkt, dessen eigener Bewerbungstext (falls vorhanden) eingesetzt wird. */
+    static String buildScript(android.content.Context c, String product, String url, String autoAid, boolean probe, boolean reg, String textAid) {
         try {
             JSONObject p = new JSONObject(PilotChecker.prefs(c).getString(PilotChecker.profileKey(c), "{}"));
             String name = product == null || product.trim().isEmpty() ? "das Testprodukt" : product.trim();
@@ -296,6 +301,9 @@ public class ApplyActivity extends Activity {
                     }
                 }
             }
+            // Eigener Text für genau dieses Produkt geht vor
+            String own = PilotChecker.productText(c, textAid);
+            if (!own.isEmpty()) text = own;
             p.put("text", text.replace("{produkt}", name));
             for (int i = 1; i <= 3; i++) {
                 p.remove("t" + i);
@@ -453,7 +461,8 @@ public class ApplyActivity extends Activity {
 
         register = queue == null && getIntent().getBooleanExtra("register", false);
         if (register) title.setText("🆕 Konto anlegen");
-        if (queue == null) script = buildScript(this, getIntent().getStringExtra("name"), getIntent().getStringExtra("url"), null, false, register);
+        if (queue == null) script = buildScript(this, getIntent().getStringExtra("name"), getIntent().getStringExtra("url"), null, false, register,
+                getIntent().getStringExtra("aid"));
         // Skript in ALLE Rahmen der Seite laden – das Formular ist oft von einem anderen Anbieter eingebettet
         try {
             if (queue == null && !script.isEmpty() && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {

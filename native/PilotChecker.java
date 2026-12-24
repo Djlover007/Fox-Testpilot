@@ -116,6 +116,126 @@ public class PilotChecker {
         setApplied(c, id, on, null, null);
     }
 
+    // ---- Eigener Bewerbungstext pro Produkt (je Person) ----
+
+    public static JSONObject getTexts(Context c, String personId) {
+        try {
+            return new JSONObject(prefs(c).getString("ptexts" + sfx(personId), "{}"));
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
+    /** entry = {text, a1, a2, a3, short, name}; leerer Text = eigenen Text löschen (dann gilt wieder der Standardtext). */
+    public static void setText(Context c, String personId, String aid, JSONObject entry) {
+        JSONObject t = getTexts(c, personId);
+        try {
+            if (entry == null || entry.optString("text").trim().isEmpty()) t.remove(aid);
+            else t.put(aid, entry);
+        } catch (Exception ignored) {
+        }
+        prefs(c).edit().putString("ptexts" + sfx(personId), t.toString()).apply();
+    }
+
+    /** Eigener Text der gewählten Person für dieses Produkt, sonst "". */
+    public static String productText(Context c, String aid) {
+        if (aid == null || aid.isEmpty()) return "";
+        JSONObject o = getTexts(c, activePerson(c)).optJSONObject(aid);
+        return o == null ? "" : o.optString("text").trim();
+    }
+
+    // ---- Nach der Bewerbungsphase: E-Mails (auch Spam) prüfen und Ergebnis eintragen ----
+
+    public static JSONObject endedRounds(Context c) {
+        try {
+            return new JSONObject(prefs(c).getString("ended", "{}"));
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
+    /** Bewerbungsphase ist vorbei: merken und zwei Erinnerungen planen (am selben bzw. nächsten Abend und eine Woche später). */
+    static void phaseEnded(Context c, String key, String shop, JSONObject prev) {
+        try {
+            JSONObject all = endedRounds(c);
+            all.put(key, new JSONObject().put("key", key).put("name", shop).put("time", System.currentTimeMillis())
+                    .put("start", prev.optString("start")).put("end", prev.optString("end")));
+            prefs(c).edit().putString("ended", all.toString()).apply();
+            Calendar cal = Calendar.getInstance();
+            if (cal.get(Calendar.HOUR_OF_DAY) >= 12) cal.add(Calendar.DAY_OF_YEAR, 1);
+            cal.set(Calendar.HOUR_OF_DAY, 18);
+            cal.set(Calendar.MINUTE, 0);
+            cal.set(Calendar.SECOND, 0);
+            cal.set(Calendar.MILLISECOND, 0);
+            long first = cal.getTimeInMillis();
+            scheduleResult(c, key, shop, 1, first);
+            scheduleResult(c, key, shop, 7, first + 6 * 86400000L);
+            history(c, "📬 " + shop + ": Bewerbungsphase vorbei – die Auswahl kommt per E-Mail");
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Neue Runde läuft (oder die Seite war nur kurz anders): geplante Ergebnis-Erinnerungen wieder streichen. */
+    static void clearEnded(Context c, String key) {
+        JSONObject all = endedRounds(c);
+        if (!all.has(key)) return;
+        all.remove(key);
+        prefs(c).edit().putString("ended", all.toString()).apply();
+        try {
+            androidx.work.WorkManager wm = androidx.work.WorkManager.getInstance(c);
+            wm.cancelUniqueWork("fox-result-" + key + "-1");
+            wm.cancelUniqueWork("fox-result-" + key + "-7");
+        } catch (Exception ignored) {
+        }
+    }
+
+    static void scheduleResult(Context c, String key, String shop, int stage, long at) {
+        try {
+            long delay = Math.max(60000L, at - System.currentTimeMillis());
+            androidx.work.Data data = new androidx.work.Data.Builder().putString("key", key).putString("shop", shop).putInt("stage", stage).build();
+            androidx.work.OneTimeWorkRequest req = new androidx.work.OneTimeWorkRequest.Builder(ResultWorker.class)
+                    .setInitialDelay(delay, java.util.concurrent.TimeUnit.MILLISECONDS).setInputData(data).build();
+            androidx.work.WorkManager.getInstance(c).enqueueUniqueWork("fox-result-" + key + "-" + stage, androidx.work.ExistingWorkPolicy.REPLACE, req);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /**
+     * Bewerbungen ohne Ergebnis für diesen Shop (höchstens 45 Tage alt), über alle Personen.
+     * total[0] bekommt die Anzahl, zurück kommt z. B. "Thorsten 3, Anna 2" (bei einer Person nur die Zahl).
+     */
+    static String openResults(Context c, String shop, int[] total) {
+        JSONArray ps = persons(c);
+        StringBuilder b = new StringBuilder();
+        long limit = System.currentTimeMillis() - 45L * 86400000L;
+        SimpleDateFormat f = new SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY);
+        for (int i = 0; i < ps.length(); i++) {
+            JSONObject per = ps.optJSONObject(i);
+            JSONObject info = getInfo(c, per.optString("id"));
+            int n = 0;
+            java.util.Iterator<String> it = info.keys();
+            while (it.hasNext()) {
+                String aid = it.next();
+                JSONObject o = info.optJSONObject(aid);
+                if (o == null || !o.optString("result").isEmpty()) continue;
+                String s = o.optString("shop");
+                if (s.isEmpty()) s = aid.startsWith("s") ? "Saturn" : "MediaMarkt";
+                if (!s.equals(shop)) continue;
+                try {
+                    Date d = f.parse(o.optString("date"));
+                    if (d != null && d.getTime() < limit) continue;
+                } catch (Exception ignored) {
+                }
+                n++;
+            }
+            if (n == 0) continue;
+            total[0] += n;
+            if (b.length() > 0) b.append(", ");
+            b.append(ps.length() > 1 ? per.optString("label") + " " + n : String.valueOf(n));
+        }
+        return b.toString();
+    }
+
     // ---- Meine Bewerbungen: Name, Shop, Ergebnis, Bewertungs-Frist je Person ----
 
     public static JSONObject getInfo(Context c, String personId) {
@@ -438,6 +558,11 @@ public class PilotChecker {
         st.put("headline", headline(text));
         st.put("products", products);
 
+        // Ende der Bewerbungsphase erkennen: vorher offen, jetzt nicht mehr
+        String prevStatus = prev == null ? "" : prev.optString("status");
+        if (status.equals("open")) clearEnded(c, key);
+        else if (prevStatus.equals("open") && notify) phaseEnded(c, key, shop, prev);
+
         // Benachrichtigungen
         Set<String> notified = stringSet(c, "notified" + sfx);
         JSONObject applied = getApplied(c);
@@ -740,7 +865,13 @@ public class PilotChecker {
             nm.createNotificationChannel(q);
         }
         Intent open;
-        if (target != null && !target.isEmpty()) {
+        if (target != null && target.startsWith("app:")) {
+            open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+            if (open != null) {
+                open.putExtra("foxTab", target.substring(4));
+                open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            }
+        } else if (target != null && !target.isEmpty()) {
             open = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(target));
             if (isInstalled(c, KIWI)) open.setPackage(KIWI);
         } else {

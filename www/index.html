@@ -164,6 +164,23 @@ details.card .hist{padding:0 0 8px;margin:0;background:none}
 .cp div{flex:1;min-width:0}.cp small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cp button{border:0;background:var(--card);border-radius:10px;padding:7px 10px}
 .cshop{--shop:#0aa5a5}
+/* Eigener Text pro Produkt */
+.txt{display:inline-block;font-size:11px;font-weight:700;border-radius:8px;padding:3px 8px;margin-left:6px;background:var(--chip);color:var(--muted)}
+.txt.own{background:rgba(31,157,85,.16);color:var(--ok)}
+.txt.dup{background:rgba(194,124,14,.18);color:var(--warn)}
+.prod .tx{border:0;border-radius:999px;padding:8px 12px;font-size:13px;font-weight:600;background:var(--chip);color:var(--text)}
+.q{display:block;font-size:13px;font-weight:700;color:var(--text);margin-top:14px}
+.form .q+input,.form .q+textarea{margin-top:5px}
+.form textarea.qa{min-height:64px}
+.tsinfo{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.45}
+.tsinfo.warn{color:var(--warn)}
+.pc{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:10px 12px;margin-top:8px;font-size:14px;border-left:5px solid var(--warn)}
+.pc div{flex:1;min-width:0}.pc b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc small{display:block;font-size:12px;color:var(--warn);margin-top:2px}
+.pc button{flex:none;border:0;border-radius:999px;padding:8px 12px;background:var(--accent);color:#fff;font-weight:600;font-size:13px}
+.pc.ok{border-left-color:var(--ok)}.pc.ok small{color:var(--ok)}.pc.ok button{background:var(--chip);color:var(--text)}
+.note2{background:var(--card);border-left:5px solid var(--fox);border-radius:16px;padding:12px 14px;margin:2px 0 10px;font-size:14px;line-height:1.5;color:var(--muted)}
+.note2 b{display:block;margin-bottom:2px;color:var(--text)}
 </style>
 <script src="version.js"></script>
 </head>
@@ -203,6 +220,7 @@ details.card .hist{padding:0 0 8px;margin:0;background:none}
     <p class="pagehead">📋 Bewerbungen von <span id="appsfor"></span></p>
     <p class="pagesub">Trag hier ein, ob du ausgewählt wurdest. Bei „Ausgewählt“ kannst du die Frist für die Bewertung eintragen – die App erinnert 3 Tage vorher und am letzten Tag.</p>
     <div class="people"></div>
+    <div id="appsnote"></div>
     <div id="apps"></div>
   </section>
 
@@ -339,9 +357,40 @@ details.card .hist{padding:0 0 8px;margin:0;background:none}
     <h4>✍️ Bewerben mit Ausfüll-Hilfe</h4><p>Unter „Personen“ Daten, Bewerbungstext und Konten speichern. Auf „Bewerben“ tippen: Die App meldet an und füllt das Formular aus. Du prüfst, setzt die Häkchen und schickst ab.</p>
     <h4>🤖 Automatisch</h4><p>Bei Produkten „Auto“ antippen und unten den orangen Knopf drücken. Die App füllt aus, akzeptiert die Teilnahmebedingungen und schickt ab. Der lila Knopf macht das nacheinander für alle Personen.</p>
     <h4>👥 Mehrere Personen</h4><p>Jede Person hat eigene Daten und Konten. Beim Wechsel wird der App-Browser abgemeldet und mit dem Konto dieser Person neu angemeldet.</p>
-    <h4>📋 Nach der Bewerbung</h4><p>Unter „Bewerbungen“ trägst du ein, ob du ausgewählt wurdest, und bekommst eine Erinnerung an die Bewertungs-Frist.</p>
+    <h4>✍️ Eigener Text pro Produkt</h4><p>Ausgewählt wird, wer gut zum Produkt passt. Tippe bei einem Produkt auf „✍️ Text“: Drei kurze Fragen ergeben einen Entwurf, den du anpasst. Vor dem Auto-Modus zeigt die App, welche Bewerbungen noch den Standardtext hätten.</p>
+    <h4>📋 Nach der Bewerbung</h4><p>Ist die Bewerbungsphase vorbei, erinnert dich die App, deine E-Mails zu prüfen – auch den Spam-Ordner. Unter „Bewerbungen“ trägst du ein, ob du ausgewählt wurdest, und bekommst eine Erinnerung an die Bewertungs-Frist.</p>
   </div>
   <button class="btn light" id="introagain">Einführung nochmal zeigen</button>
+</div></div>
+
+<div class="sheet" id="precheck" hidden><div>
+  <div class="shead"><h3>✍️ Vor dem Abschicken</h3><button data-close aria-label="Schließen">✕</button></div>
+  <p class="pagesub" id="pc_sub"></p>
+  <div id="pc_list"></div>
+  <button class="btn" id="pc_go">Jetzt starten</button>
+  <button class="btn light" id="pc_anyway">Trotzdem mit Standardtext starten</button>
+</div></div>
+
+<div class="sheet" id="textsheet" hidden><div>
+  <div class="shead"><h3>✍️ Bewerbungstext</h3><button data-close aria-label="Schließen">✕</button></div>
+  <p class="pagesub" id="ts_prod"></p>
+  <div class="form">
+    <p>Ausgewählt wird, wer gut zum Produkt passt. Beantworte kurz drei Fragen – daraus wird ein Entwurf, den du noch anpassen kannst.</p>
+    <label class="q" for="ts_short">So nennst du das Produkt im Text</label>
+    <input id="ts_short" placeholder="z. B. den Bosch Saugroboter">
+    <label class="q" for="ts_a1" id="ts_l1">Nutzen würde ich es, um …</label>
+    <textarea id="ts_a1" class="qa" rows="2"></textarea>
+    <label class="q" for="ts_a2">Bisher habe ich …</label>
+    <textarea id="ts_a2" class="qa" rows="2"></textarea>
+    <label class="q" for="ts_a3">Bei uns im Haushalt …</label>
+    <textarea id="ts_a3" class="qa" rows="2"></textarea>
+    <button class="btn light" id="ts_draft">✨ Entwurf erstellen</button>
+    <label class="q" for="ts_text">Dein Text für dieses Produkt</label>
+    <textarea id="ts_text" placeholder="Schreib hier deinen Text – oder lass dir oben einen Entwurf erstellen. {produkt} wird durch den Produktnamen ersetzt."></textarea>
+    <p class="tsinfo" id="ts_info"></p>
+    <button class="btn" id="ts_save">Speichern</button>
+    <button class="btn light" id="ts_std">Abbrechen</button>
+  </div>
 </div></div>
 
 <div class="sheet" id="introsheet" hidden><div>
@@ -357,7 +406,7 @@ var PAGE = "https://www.mediamarkt.de/de/campaign/testpiloten";
 var $ = function (id) { return document.getElementById(id); };
 var CAP = window.Capacitor;
 var NATIVE = !!(CAP && CAP.nativePromise);
-var state = { last: null, applied: {}, persons: [], active: "p1", appliedAll: {}, info: {} };
+var state = { last: null, applied: {}, persons: [], active: "p1", appliedAll: {}, info: {}, textsAll: {}, ended: {} };
 var ACC_URL = { mm: "https://www.mediamarkt.de/de/myaccount", saturn: "https://www.saturn.de/de/myaccount" };
 var checking = false;
 var heroUrl = PAGE;
@@ -470,6 +519,9 @@ function statusOf(aid) {
 function renderList() {
   var list = shops(), now = todayYmd();
   if (!list.length) { $("list").innerHTML = '<div class="empty" style="margin-top:14px">Noch nicht geprüft.</div>'; return; }
+  var openProds = [];
+  list.forEach(function (l) { (l.products || []).forEach(function (p) { if (!state.applied[p.aid]) openProds.push(p); }); });
+  var issues = textIssues(state.active, openProds);
   $("list").innerHTML = list.map(function (l, si) {
     var ps = l.products || [], cls = SHOPCLS[l.key] || "mm";
     var done = ps.filter(function (p) { return state.applied[p.aid]; }).length;
@@ -480,7 +532,8 @@ function renderList() {
       var ok = !!state.applied[p.aid], st = statusOf(p.aid);
       var img = p.img ? ' style="background-image:url(&quot;' + esc(p.img) + '&quot;)"' : "";
       return '<div class="prod ' + cls + (ok ? " done" : "") + '"><div class="im"' + img + ">" + (p.img ? "" : "📦") + '</div><div class="t"><span class="st ' + st[0] + '">' + st[1] + "</span>" +
-        (p.isNew ? '<span class="badge">NEU</span>' : "") + "<b>" + esc(p.name) + '</b><div class="row"><button class="go" data-s="' + si + '" data-i="' + i + '">Bewerben ↗</button>' +
+        (p.isNew ? '<span class="badge">NEU</span>' : "") + (ok ? "" : textBadge(issues[p.aid])) + "<b>" + esc(p.name) + '</b><div class="row"><button class="go" data-s="' + si + '" data-i="' + i + '">Bewerben ↗</button>' +
+        (ok ? "" : '<button class="tx" data-s="' + si + '" data-i="' + i + '">✍️ Text</button>') +
         '<label class="tg"><input type="checkbox" data-id="' + esc(p.aid) + '"' + (ok ? " checked" : "") + ' data-name="' + esc(p.name) + '" data-shop="' + esc(l.name) + '"><span>✓ Beworben</span></label>' +
         (ok && state.persons.length < 2 ? "" : '<label class="tg auto"><input type="checkbox" data-sel="' + esc(p.aid) + '"' + (sel[p.aid] ? " checked" : "") + "><span>🤖 Auto</span></label>") + "</div>" + whoApplied(p.aid) + "</div></div>";
     }).join("");
@@ -608,6 +661,12 @@ function renderAuto() {
   $("autoall").textContent = (PROBE ? "🧪 " : "👥 ") + "Alle Personen (" + all + ")";
 }
 function startQueue(everyone) {
+  if (!countApps(buildQueue(everyone))) return;
+  PC = { everyone: everyone };
+  if (renderPrecheck() > 0) { $("precheck").hidden = false; return; }
+  runQueue(everyone);
+}
+function runQueue(everyone) {
   var items = buildQueue(everyone), n = countApps(items);
   if (!n) return;
   var who = everyone ? "für alle Personen nacheinander" : (state.persons.length > 1 ? "als " + activeLabel() : "");
@@ -657,6 +716,8 @@ function load() {
     state.active = s.active || "p1";
     state.appliedAll = s.appliedAll || {};
     state.info = s.info || {};
+    state.textsAll = s.textsAll || {};
+    state.ended = s.ended || {};
     state.customPages = s.customPages || [];
     renderCustomSettings();
     PROBE = s.probe !== false;
@@ -704,7 +765,7 @@ function check() {
   });
 }
 
-function openLink(url, name) { call("openApply", { url: url, name: name || "" }).catch(function () { window.open(url, "_blank"); }); }
+function openLink(url, name, aid) { call("openApply", { url: url, name: name || "", aid: aid || "" }).catch(function () { window.open(url, "_blank"); }); }
 var PF = ["salutation", "first", "last", "street", "nr", "zip", "city", "email", "phone", "birth", "text", "k1", "t1", "k2", "t2", "k3", "t3"];
 var DEFAULT_TEXT = "Ich würde {produkt} gerne ausgiebig im Alltag testen und danach eine ehrliche, ausführliche Bewertung mit Fotos schreiben.";
 function loadProfile() {
@@ -767,7 +828,14 @@ $("check").onclick = check;
 $("openpage").onclick = function () { openLink(heroUrl); };
 $("list").onclick = function (ev) {
   var g = ev.target.closest(".go");
-  if (g) { var p = shops()[+g.dataset.s].products[+g.dataset.i]; if (p) openLink(p.url, p.name); return; }
+  var tx = ev.target.closest(".tx");
+  if (g || tx) {
+    var l = shops()[+(g || tx).dataset.s], p = l && l.products[+(g || tx).dataset.i];
+    if (!p) return;
+    if (g && ownText(state.active, p.aid)) { openLink(p.url, p.name, p.aid); return; }
+    openTextSheet({ pid: state.active, aid: p.aid, name: p.name, shop: l.name, url: p.url, mode: g ? "apply" : "edit" });
+    return;
+  }
   var cal = ev.target.closest(".cal");
   if (cal) { var cs = shops()[+cal.dataset.cal]; call("addCalendar", { title: cs.name + " Testpiloten: Bewerbung startet", begin: cs.startAt, url: cs.url }).catch(function (e) { alertErr(e.message); }); return; }
   var pg = ev.target.closest(".pg");
@@ -817,6 +885,228 @@ $("dcdel").onclick = function () {
   call("setDiscord", { url: "" }, 10000).then(load).catch(function (e) { alertErr(e.message); });
 }; $("qfrom").onchange = saveQuiet; $("qto").onchange = saveQuiet;
 
+// ---- Eigener Bewerbungstext pro Produkt ----
+// [Teil im Produktnamen (ohne Umlaute, wie in der Adresse), Wort, Artikel im Text, Kategorie]
+var NOUNS = [
+  ["saugroboter", "Saugroboter", "den", "clean"], ["wischroboter", "Wischroboter", "den", "clean"], ["saugwischer", "Saugwischer", "den", "clean"],
+  ["akkusauger", "Akkusauger", "den", "clean"], ["nass-trockensauger", "Nass-Trockensauger", "den", "clean"], ["staubsauger", "Staubsauger", "den", "clean"],
+  ["fernseher", "Fernseher", "den", "tv"], ["oled", "Fernseher", "den", "tv"], ["qled", "Fernseher", "den", "tv"], ["beamer", "Beamer", "den", "tv"],
+  ["projektor", "Projektor", "den", "tv"], ["soundbar", "Soundbar", "die", "audio"], ["kopfhorer", "Kopfhörer", "den", "audio"], ["earbuds", "Earbuds", "die", "audio"],
+  ["lautsprecher", "Lautsprecher", "den", "audio"], ["speaker", "Lautsprecher", "den", "audio"],
+  ["pizzaofen", "Pizzaofen", "den", "kitchen"], ["heissluftfritteuse", "Heißluftfritteuse", "die", "kitchen"], ["airfryer", "Airfryer", "den", "kitchen"],
+  ["kaffeevollautomat", "Kaffeevollautomaten", "den", "kitchen"], ["kaffeemaschine", "Kaffeemaschine", "die", "kitchen"], ["kuchenmaschine", "Küchenmaschine", "die", "kitchen"],
+  ["standmixer", "Standmixer", "den", "kitchen"], ["mixer", "Mixer", "den", "kitchen"], ["toaster", "Toaster", "den", "kitchen"], ["wasserkocher", "Wasserkocher", "den", "kitchen"],
+  ["minibackofen", "Minibackofen", "den", "kitchen"], ["backofen", "Backofen", "den", "kitchen"], ["mikrowelle", "Mikrowelle", "die", "kitchen"],
+  ["multifunktionsdrucker", "Multifunktionsdrucker", "den", "print"], ["drucker", "Drucker", "den", "print"],
+  ["router", "Router", "den", "net"], ["repeater", "Repeater", "den", "net"], ["mesh", "Mesh-System", "das", "net"],
+  ["smartwatch", "Smartwatch", "die", "wear"], ["fitnesstracker", "Fitnesstracker", "den", "wear"], ["glasses", "Brille", "die", "wear"], ["brille", "Brille", "die", "wear"],
+  ["ipad", "iPad", "das", "pc"], ["iphone", "iPhone", "das", "pc"], ["notebook", "Notebook", "das", "pc"], ["laptop", "Laptop", "den", "pc"], ["tablet", "Tablet", "das", "pc"], ["monitor", "Monitor", "den", "pc"], ["smartphone", "Smartphone", "das", "pc"],
+  ["waschmaschine", "Waschmaschine", "die", "home"], ["trockner", "Trockner", "den", "home"], ["kuhlschrank", "Kühlschrank", "den", "home"], ["geschirrspuler", "Geschirrspüler", "den", "home"],
+  ["rasierer", "Rasierer", "den", "care"], ["zahnburste", "Zahnbürste", "die", "care"], ["haartrockner", "Haartrockner", "den", "care"], ["fohn", "Föhn", "den", "care"]
+];
+// Beispiele je Kategorie für die drei Fragen
+var CAT = {
+  clean: ["unsere Wohnung jeden Tag sauber zu halten, auch mit Haustier", "einen alten Staubsauger, der kaum noch Kraft hat", "leben wir zu viert, das Gerät würde täglich gefordert"],
+  tv: ["abends Filme, Serien und Fußball in bester Qualität zu schauen", "einen acht Jahre alten Fernseher ohne HDR", "schauen wir fast jeden Abend gemeinsam"],
+  audio: ["unterwegs, beim Sport und zu Hause Musik und Podcasts zu hören", "einfache Kopfhörer, deren Akku schnell leer ist", "hören wir alle viel Musik"],
+  kitchen: ["fast jeden Tag frisch für die Familie zu kochen", "einen alten Backofen, der ewig zum Vorheizen braucht", "kochen wir fast täglich für vier Personen"],
+  print: ["Unterlagen, Formulare und Schulsachen zu drucken und zu scannen", "einen Drucker, dessen Patronen ständig leer sind", "drucken wir jede Woche mehrere Seiten"],
+  net: ["in allen Räumen und im Garten stabiles WLAN zu haben", "einen Router, dessen WLAN im Obergeschoss abbricht", "sind ständig Handys, Fernseher und Konsole gleichzeitig online"],
+  wear: ["Sport, Schlaf und Schritte im Alltag im Blick zu behalten", "nur eine einfache Uhr ohne smarte Funktionen", "achten wir alle auf mehr Bewegung"],
+  pc: ["zu arbeiten, Fotos zu bearbeiten und abends zu streamen", "einen Laptop, der langsam und laut geworden ist", "nutzen wir ihn für Arbeit und Schule"],
+  home: ["den Haushalt für die ganze Familie zu erledigen", "ein altes Gerät, das bald ersetzt werden muss", "fällt jeden Tag viel Wäsche und Geschirr an"],
+  care: ["mich jeden Morgen schnell und gründlich fertig zu machen", "ein altes Gerät, das nicht mehr richtig funktioniert", "nutzen wir es täglich"],
+  any: ["es jeden Tag im Alltag zu nutzen", "ein älteres Gerät, das ich gerne ersetzen würde", "leben wir zu viert und würden es alle nutzen"]
+};
+var PRON = { den: "ihn", die: "sie", das: "es" };
+function nounOf(name) {
+  var low = String(name || "").toLowerCase();
+  for (var i = 0; i < NOUNS.length; i++) if (low.indexOf(NOUNS[i][0]) >= 0) return NOUNS[i];
+  return null;
+}
+// Marken, die in der Produktadresse anders geschrieben sind
+var BRANDS = { "tp link": "TP-Link", "de longhi": "De'Longhi", "russell hobbs": "Russell Hobbs", "black decker": "Black+Decker", lg: "LG", jbl: "JBL", hp: "HP", aeg: "AEG",
+  wmf: "WMF", avm: "AVM", msi: "MSI", asus: "ASUS", tcl: "TCL", dji: "DJI", jvc: "JVC", ecovacs: "ECOVACS", nzxt: "NZXT", benq: "BenQ", iphone: "iPhone", ipad: "iPad" };
+function brandOf(w) {
+  var two = (w[0] + " " + (w[1] || "")).toLowerCase();
+  if (BRANDS[two]) return { b: BRANDS[two], n: 2 };
+  return { b: BRANDS[String(w[0] || "").toLowerCase()] || w[0], n: 1 };
+}
+/** Kurzer Name für den Text, z. B. „den Bosch Saugroboter“. */
+function shortName(name) {
+  var w = String(name || "").split(/\s+/).filter(Boolean), n = nounOf(name);
+  if (!w.length) return "das Produkt";
+  var br = brandOf(w);
+  if (n) return n[2] + " " + br.b + " " + n[1];
+  return [br.b].concat(w.slice(br.n, br.n + 2).map(function (x) { return BRANDS[x.toLowerCase()] || x; })).join(" ");
+}
+function pronOf(name) { var n = nounOf(name); return n ? PRON[n[2]] : "es"; }
+function sentence(start, a) {
+  a = String(a || "").trim().replace(/[.!?…\s]+$/, "");
+  if (!a) return "";
+  if (a.toLowerCase().indexOf(start.toLowerCase()) === 0) a = a.slice(start.length).trim();   // Satzanfang nicht doppelt
+  return start + " " + a + ".";
+}
+function makeDraft(name, short, a1, a2, a3) {
+  return [
+    "Sehr gerne würde ich " + (short || "das Produkt") + " ausgiebig testen.",
+    sentence("Nutzen würde ich " + pronOf(name) + ", um", a1),
+    sentence("Bisher habe ich", a2),
+    sentence("Bei uns im Haushalt", a3),
+    "Nach dem Test schreibe ich eine ehrliche, ausführliche Bewertung mit Fotos."
+  ].filter(Boolean).join(" ");
+}
+function textsOf(pid) { return (state.textsAll || {})[pid] || {}; }
+function ownText(pid, aid) { var o = textsOf(pid)[aid]; return o && String(o.text || "").trim() ? o.text : ""; }
+function labelOf(pid) { var p = state.persons.filter(function (x) { return x.id === pid; })[0]; return p ? p.label : ""; }
+/** Zum Vergleichen: Produktnamen herausnehmen, nur Wörter. */
+function normText(t, names) {
+  var s = String(t || "").toLowerCase();
+  (names || []).forEach(function (n) { if (n) s = s.split(String(n).toLowerCase()).join("#"); });
+  return s.replace(/\{produkt\}/g, "#").replace(/[^a-zäöüß0-9#]+/g, " ").trim();
+}
+/** Je Produkt: null (eigener Text), {kind:"std"} (Standardtext) oder {kind:"dup", other} (gleicher Text wie anderes Produkt). */
+function textIssues(pid, prods) {
+  var T = textsOf(pid), seen = {}, out = {};
+  prods.forEach(function (p) {
+    var o = T[p.aid];
+    if (!o || !String(o.text || "").trim()) { out[p.aid] = { kind: "std" }; return; }
+    var k = normText(o.text, [p.name, o.short]);
+    if (seen[k]) {
+      out[p.aid] = { kind: "dup", other: seen[k].name };
+      if (!out[seen[k].aid]) out[seen[k].aid] = { kind: "dup", other: p.name };
+    } else seen[k] = p;
+  });
+  return out;
+}
+function textBadge(issue) {
+  if (!issue) return '<span class="txt own">✍️ Eigener Text</span>';
+  if (issue.kind === "dup") return '<span class="txt dup">⚠️ Text doppelt</span>';
+  return '<span class="txt">Standardtext</span>';
+}
+
+var TS = null;   // gerade offenes Text-Blatt: {pid, aid, name, shop, url, mode}
+function openTextSheet(ctx) {
+  TS = ctx;
+  var o = textsOf(ctx.pid)[ctx.aid] || {}, n = nounOf(ctx.name), cat = CAT[(n && n[3]) || "any"];
+  $("ts_prod").textContent = ctx.name + " · " + ctx.shop + (state.persons.length > 1 ? " · für " + labelOf(ctx.pid) : "");
+  $("ts_short").value = o.short || shortName(ctx.name);
+  $("ts_l1").textContent = "Nutzen würde ich " + pronOf(ctx.name) + ", um …";
+  ["a1", "a2", "a3"].forEach(function (k, i) { $("ts_" + k).value = o[k] || ""; $("ts_" + k).placeholder = "z. B. " + cat[i]; });
+  $("ts_text").value = o.text || "";
+  $("ts_save").textContent = ctx.mode === "apply" ? "Speichern und bewerben" : "Speichern";
+  $("ts_std").textContent = ctx.mode === "apply" ? "Mit Standardtext bewerben" : (o.text ? "Eigenen Text löschen" : "Abbrechen");
+  tsInfo();
+  $("textsheet").hidden = false;
+}
+function tsInfo() {
+  if (!TS) return;
+  var t = $("ts_text").value.trim(), msg = [], warn = false;
+  if (!t) msg.push("Noch kein eigener Text – dann wird dein Standardtext genommen.");
+  else {
+    msg.push(t.length + " Zeichen");
+    if (t.length < 150) { msg.push("etwas kurz – ein, zwei Sätze mehr zu deinem Alltag helfen"); warn = true; }
+    if (t.length > 1200) { msg.push("ziemlich lang – passt er nicht ins Formular, kürzt die App am Satzende"); warn = true; }
+    var k = normText(t, [TS.name, $("ts_short").value.trim()]), T = textsOf(TS.pid), twin = "";
+    Object.keys(T).forEach(function (aid) {
+      if (aid === TS.aid || twin) return;
+      if (normText(T[aid].text, [T[aid].name, T[aid].short]) === k) twin = T[aid].name || productName(aid) || "einem anderen Produkt";
+    });
+    if (twin) { msg.push("⚠️ gleicher Text wie bei „" + twin + "“ – schreib lieber für jedes Produkt etwas Eigenes"); warn = true; }
+  }
+  $("ts_info").textContent = msg.join(" · ");
+  $("ts_info").className = "tsinfo" + (warn ? " warn" : "");
+}
+$("ts_text").oninput = tsInfo;
+$("ts_draft").onclick = function () {
+  if (!TS) return;
+  var a = ["a1", "a2", "a3"].map(function (k) { return $("ts_" + k).value.trim(); });
+  if (!a[0] && !a[1] && !a[2]) { alertErr("Bitte zuerst mindestens eine der Fragen beantworten"); return; }
+  if ($("ts_text").value.trim() && !confirm("Den Text im Feld durch einen neuen Entwurf ersetzen?")) return;
+  $("ts_text").value = makeDraft(TS.name, $("ts_short").value.trim(), a[0], a[1], a[2]);
+  tsInfo();
+};
+function saveText(ctx, text) {
+  return call("setText", { pid: ctx.pid, aid: ctx.aid, text: text, a1: $("ts_a1").value.trim(), a2: $("ts_a2").value.trim(), a3: $("ts_a3").value.trim(),
+    short: $("ts_short").value.trim(), name: ctx.name }, 10000).then(function (s) {
+    state.textsAll = (s && s.textsAll) || state.textsAll;
+    renderList();
+    if (!$("precheck").hidden) renderPrecheck();
+  });
+}
+$("ts_save").onclick = function () {
+  var ctx = TS, t = $("ts_text").value.trim();
+  if (!ctx) return;
+  if (!t && ctx.mode === "apply") { alertErr("Bitte erst einen Text schreiben – oder „Mit Standardtext bewerben“ wählen"); return; }
+  saveText(ctx, t).then(function () {
+    $("textsheet").hidden = true;
+    if (ctx.mode === "apply") openLink(ctx.url, ctx.name, ctx.aid);
+  }).catch(function (e) { alertErr(e.message); });
+};
+$("ts_std").onclick = function () {
+  var ctx = TS;
+  if (!ctx) return;
+  if (ctx.mode === "apply") { $("textsheet").hidden = true; openLink(ctx.url, ctx.name, ctx.aid); return; }
+  if (!ownText(ctx.pid, ctx.aid)) { $("textsheet").hidden = true; return; }
+  if (!confirm("Eigenen Text für dieses Produkt löschen? Dann wird wieder dein Standardtext genommen.")) return;
+  saveText(ctx, "").then(function () { $("textsheet").hidden = true; }).catch(function (e) { alertErr(e.message); });
+};
+
+// Vor dem Auto-Modus: zeigen, welche Bewerbungen noch keinen eigenen Text haben
+var PC = null;
+function precheckRows() {
+  var items = buildQueue(PC.everyone).filter(function (x) { return !x.login; }), byP = {}, rows = [];
+  items.forEach(function (x) { (byP[x.person] = byP[x.person] || []).push({ aid: x.aid, name: x.name, url: x.url, shop: x.shop }); });
+  Object.keys(byP).forEach(function (pid) {
+    var iss = textIssues(pid, byP[pid]);
+    byP[pid].forEach(function (p) { rows.push({ pid: pid, p: p, issue: iss[p.aid] || null }); });
+  });
+  return rows;
+}
+function renderPrecheck() {
+  if (!PC) return 0;
+  var rows = precheckRows(), bad = rows.filter(function (r) { return r.issue; }).length, multi = state.persons.length > 1;
+  PC.rows = rows;
+  $("pc_sub").textContent = bad
+    ? "Ausgewählt wird, wer gut zum Produkt passt. " + bad + " von " + rows.length + (rows.length === 1 ? " Bewerbung hat" : " Bewerbungen haben") + " noch keinen eigenen Text. Ein eigener Text pro Produkt erhöht die Chancen."
+    : "Alle Bewerbungen haben einen eigenen Text. 👍";
+  $("pc_list").innerHTML = rows.map(function (r, i) {
+    var note = !r.issue ? "✓ Eigener Text" : r.issue.kind === "dup" ? "⚠️ Gleicher Text wie „" + r.issue.other + "“" : "Standardtext";
+    return '<div class="pc' + (r.issue ? "" : " ok") + '"><div><b>' + (multi ? esc(labelOf(r.pid)) + " · " : "") + esc(r.p.name) + "</b><small>" + esc(note) + "</small></div>" +
+      '<button data-pc="' + i + '">✍️ Text</button></div>';
+  }).join("");
+  $("pc_go").hidden = bad > 0;
+  $("pc_anyway").hidden = bad === 0;
+  return bad;
+}
+$("pc_list").onclick = function (ev) {
+  var b = ev.target.closest("[data-pc]"); if (!b || !PC) return;
+  var r = PC.rows[+b.dataset.pc];
+  openTextSheet({ pid: r.pid, aid: r.p.aid, name: r.p.name, shop: r.p.shop, url: r.p.url, mode: "edit" });
+};
+$("pc_go").onclick = $("pc_anyway").onclick = function () { $("precheck").hidden = true; if (PC) runQueue(PC.everyone); };
+
+// Nach der Bewerbungsphase: Hinweis bei „Bewerbungen“
+function renderEnded() {
+  var ended = state.ended || {}, out = [];
+  Object.keys(ended).forEach(function (k) {
+    var e = ended[k];
+    if (!e || Date.now() - (e.time || 0) > 21 * 86400000) return;
+    var open = Object.keys(state.info).filter(function (aid) {
+      var o = state.info[aid] || {};
+      return !o.result && (o.shop || (/^s/.test(aid) ? "Saturn" : "MediaMarkt")) === e.name;
+    }).length;
+    if (!open) return;
+    out.push('<div class="note2"><b>📬 ' + esc(e.name) + ": Bewerbungsphase vorbei</b>Ausgewählte bekommen eine E-Mail. Schau in dein Postfach und auch in den Spam-Ordner und trag unten ein, ob du ausgewählt wurdest (" +
+      open + " offen).</div>");
+  });
+  $("appsnote").innerHTML = out.join("");
+}
+function takeTab() {
+  if (!NATIVE) return;
+  call("takeTab", {}, 5000).then(function (r) { if (r && r.tab && $("pg-" + r.tab)) showTab(r.tab); }).catch(function () {});
+}
+
 // ---- Meine Bewerbungen ----
 function productName(aid) {
   var n = "";
@@ -825,6 +1115,7 @@ function productName(aid) {
 }
 function renderApps() {
   $("appsfor").textContent = activeLabel();
+  renderEnded();
   var ids = Object.keys(state.info);
   Object.keys(state.applied).forEach(function (a) { if (ids.indexOf(a) < 0) ids.push(a); });
   if (!ids.length) { $("apps").innerHTML = '<div class="empty">Noch keine Bewerbungen abgehakt.</div>'; return; }
@@ -925,8 +1216,9 @@ loadAccounts();
 load().then(function () {
   if (NATIVE && $("perm").hidden === false) call("askNotifications").then(function (r) { $("perm").hidden = !!r.granted; }).catch(function () {});
   if (NATIVE && (!state.last || Date.now() - state.last.time > 10 * 60000)) check();
+  takeTab();
 });
-document.addEventListener("visibilitychange", function () { if (!document.hidden && !checking) switched(); });
+document.addEventListener("visibilitychange", function () { if (!document.hidden) { takeTab(); if (!checking) switched(); } });
 </script>
 </body>
 </html>

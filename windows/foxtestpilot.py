@@ -50,9 +50,9 @@ AVATAR_COLORS = ["#2b6fde", "#e0457b", "#1f9d55", "#f28c28", "#7b2fd1", "#0aa5a5
 HERO = {"open": "#1f9d55", "soon": "#e0761c", "none": "#3b4fc4", "err": "#a8650b"}
 
 LIGHT = dict(bg="#eef4fd", card="#ffffff", text="#16213f", muted="#5d6b88", field="#f4f7fc", border="#d6e0f0",
-             sel="#dbe7fb", head="#f4f7fc", done="#e4f6ec", win="#fff3c4", lost="#f1f2f5")
+             sel="#dbe7fb", head="#f4f7fc", done="#e4f6ec", win="#fff3c4", lost="#f1f2f5", warn="#b86e00")
 DARK = dict(bg="#0f1526", card="#1a2338", text="#eef4fd", muted="#a7b5d1", field="#232e4a", border="#2c3a5c",
-            sel="#2b3f6b", head="#232e4a", done="#173a2a", win="#4a3d10", lost="#262d3d")
+            sel="#2b3f6b", head="#232e4a", done="#173a2a", win="#4a3d10", lost="#262d3d", warn="#f0b03c")
 P = dict(LIGHT)
 
 EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿⬀-⯿️‍⏰-⏿⌚⌛]+ ?")
@@ -140,8 +140,8 @@ class Worker(threading.Thread):
         self.eng.check_all(snap, notify, manual)
         self.app.post(self.app.merge_check, snap)
 
-    def job_open(self, pid, url, product):
-        self.eng.open_visible(self.app.snapshot(), pid, url, product)
+    def job_open(self, pid, url, product, aid=None):
+        self.eng.open_visible(self.app.snapshot(), pid, url, product, aid)
 
     def job_reset(self, pid):
         self.eng.reset(pid)
@@ -513,11 +513,12 @@ class App:
         r.pack(side="bottom", fill="x", pady=(10, 0))
         tf = tk.Frame(c, bg=P["card"], highlightthickness=1, highlightbackground=P["border"])
         tf.pack(fill="both", expand=True)
-        cols = ("auto", "name", "status", "who")
+        cols = ("auto", "name", "text", "status", "who")
         self.tree = ttk.Treeview(tf, columns=cols, show="tree headings", height=3, selectmode="browse")
         self.tree.heading("#0", text="")
         self.tree.column("#0", width=80, stretch=False)
-        for col_, txt, w, anchor in (("auto", "AUTO", 64, "center"), ("name", "PRODUKT", 430, "w"), ("status", "STATUS", 140, "w"), ("who", "BEWORBEN", 170, "w")):
+        for col_, txt, w, anchor in (("auto", "AUTO", 64, "center"), ("name", "PRODUKT", 380, "w"), ("text", "TEXT", 110, "w"), ("status", "STATUS", 130, "w"),
+                                     ("who", "BEWORBEN", 150, "w")):
             self.tree.heading(col_, text=txt, anchor=anchor)
             self.tree.column(col_, width=w, anchor=anchor, stretch=(col_ == "name"))
         self.tree.tag_configure("done", background=P["done"])
@@ -531,6 +532,7 @@ class App:
         self.tree.bind("<Button-1>", self.tree_click)
         self.tree.bind("<Double-1>", lambda _e: self.apply_selected())
         ttk.Button(r, text="Bewerben mit Ausfüll-Hilfe", style="Accent.TButton", command=self.apply_selected).pack(side="left")
+        ttk.Button(r, text="Text schreiben", command=self.write_text_selected).pack(side="left", padx=(6, 0))
         ttk.Button(r, text="Beworben an/aus", command=self.toggle_applied).pack(side="left", padx=6)
         ttk.Button(r, text="Seite öffnen", command=self.open_selected_page).pack(side="left")
         self.var_probe = tk.BooleanVar(value=self.cfg.get("probe", True))
@@ -546,8 +548,11 @@ class App:
         c = self.card(self.tab_apps, "Meine Bewerbungen", fill="both", expand=True)
         ttk.Label(c, text="Trag ein, ob du ausgewählt wurdest. Bei „Ausgewählt“ die Frist für die Bewertung eintragen – das Programm erinnert 3 Tage vorher und am letzten Tag.",
                   style="Muted.TLabel", wraplength=900).pack(anchor="w", pady=(0, 8))
+        self.apps_note = tk.Label(c, text="", bg=mix(FOX, P["card"], 0.8), fg=P["text"], font=(FONT, 10), justify="left", anchor="w",
+                                  padx=14, pady=10, wraplength=900)
         tf = tk.Frame(c, bg=P["card"], highlightthickness=1, highlightbackground=P["border"])
         tf.pack(fill="both", expand=True)
+        self.apps_tf = tf
         cols = ("name", "shop", "date", "result", "due")
         self.atree = ttk.Treeview(tf, columns=cols, show="headings", height=10, selectmode="browse", style="Apps.Treeview")
         for col, txt, w in (("name", "PRODUKT", 420), ("shop", "SHOP", 110), ("date", "BEWORBEN AM", 110), ("result", "ERGEBNIS", 150), ("due", "BEWERTUNG BIS", 120)):
@@ -761,13 +766,17 @@ class App:
             tk.Label(self.shoplines, text="Noch nicht geprüft", fg=P["muted"], bg=P["card"]).pack(anchor="w")
         sel = self.tree.selection()
         self.tree.delete(*self.tree.get_children())
+        me = self.me()
+        issues = engine.text_issues(me, [p for s in lst for p in s.get("products", []) if p["aid"] not in me.get("applied", {})])
         for s in lst:
             for p in s.get("products", []):
                 who = ", ".join(x["label"] for x in self.cfg["persons"] if p["aid"] in x.get("applied", {}))
                 st, tag = self.status_of(p["aid"])
                 tags = tuple(t for t in (tag, "new" if p.get("isNew") else "") if t)
+                iss = issues.get(p["aid"])
+                txt = "" if p["aid"] in me.get("applied", {}) else "✓ eigener" if not iss else "⚠ doppelt" if iss[0] == "dup" else "Standard"
                 self.tree.insert("", "end", iid=p["aid"], image=self.thumb(p, s["key"]) or "",
-                                 values=("☑" if p["aid"] in self.sel else "☐", p["name"] + ("   · NEU" if p.get("isNew") else ""), st, who), tags=tags)
+                                 values=("☑" if p["aid"] in self.sel else "☐", p["name"] + ("   · NEU" if p.get("isNew") else ""), txt, st, who), tags=tags)
         if sel and self.tree.exists(sel[0]):
             self.tree.selection_set(sel[0])
         for w in self.customlines.winfo_children():
@@ -853,6 +862,20 @@ class App:
 
     def render_apps(self):
         me = self.me()
+        notes = []
+        for e in ((self.cfg.get("state") or {}).get("ended") or {}).values():
+            if time.time() * 1000 - e.get("time", 0) > 21 * 86400000:
+                continue
+            n = sum(1 for aid, o in (me.get("info") or {}).items()
+                    if not (o or {}).get("result") and (o.get("shop") or ("Saturn" if aid.startswith("s") else "MediaMarkt")) == e.get("name"))
+            if n:
+                notes.append(f"{e['name']}: Bewerbungsphase vorbei. Ausgewählte bekommen eine E-Mail – schau in dein Postfach und auch in den "
+                             f"Spam-Ordner und trag unten ein, ob du ausgewählt wurdest ({n} offen).")
+        if notes:
+            self.apps_note.configure(text="\n".join(notes))
+            self.apps_note.pack(fill="x", pady=(0, 8), before=self.apps_tf)
+        else:
+            self.apps_note.pack_forget()
         self.atree.delete(*self.atree.get_children())
         ids = list(dict.fromkeys(list(me.get("info", {})) + list(me.get("applied", {}))))
         names = {p["aid"]: p["name"] for s in self.shops() for p in s.get("products", [])}
@@ -923,9 +946,137 @@ class App:
 
     def apply_selected(self):
         s, p = self.selected_product()
+        if not p:
+            return
+        if not engine.own_text(self.me(), p["aid"]):
+            ans = messagebox.askyesnocancel(APP_NAME, f"Für „{p['name']}“ hast du noch keinen eigenen Text.\n\nAusgewählt wird, wer gut zum Produkt passt – "
+                                            "ein eigener Text erhöht die Chancen.\n\nJetzt einen eigenen Text schreiben?\n(Nein = mit Standardtext bewerben)")
+            if ans is None:
+                return
+            if ans:
+                self.text_dialog(self.cfg["active"], s, p, apply_after=True)
+                return
+        self.open_apply(self.cfg["active"], p)
+
+    # ---------- Eigener Bewerbungstext pro Produkt ----------
+    def text_dialog(self, pid, s, p, apply_after=False):
+        per = person(self.cfg, pid)
+        o = (per.get("texts") or {}).get(p["aid"]) or {}
+        ex = engine.examples(p["name"])
+        win = self.dialog("Bewerbungstext", 700, 820)
+        win.transient(self.root)
+        c = self.card(self.scrollable(win), "Bewerbungstext", fill="both", expand=True, side="top")
+        multi = len(self.cfg["persons"]) > 1
+        ttk.Label(c, text=f"{p['name']} · {s['name']}" + (f" · für {per['label']}" if multi else ""), style="Muted.TLabel", wraplength=600).pack(anchor="w")
+        ttk.Label(c, text="Ausgewählt wird, wer gut zum Produkt passt. Beantworte kurz drei Fragen – daraus wird ein Entwurf, den du noch anpassen kannst.",
+                  style="Muted.TLabel", wraplength=600).pack(anchor="w", pady=(4, 4))
+
+        def lab(t):
+            ttk.Label(c, text=t, style="Card.TLabel", font=(FONT, 10, "bold")).pack(anchor="w", pady=(10, 3))
+
+        lab("So nennst du das Produkt im Text")
+        v_short = tk.StringVar(value=o.get("short") or engine.short_name(p["name"]))
+        ttk.Entry(c, textvariable=v_short).pack(fill="x")
+        answers = []
+        for i, q in enumerate((f"Nutzen würde ich {engine.pron_of(p['name'])}, um …", "Bisher habe ich …", "Bei uns im Haushalt …")):
+            lab(q)
+            t = self.text_widget(c, 2)
+            t.pack(fill="x")
+            t.insert("1.0", o.get(f"a{i + 1}", ""))
+            ttk.Label(c, text="z. B. " + ex[i], style="Muted.TLabel", wraplength=600).pack(anchor="w", pady=(2, 0))
+            answers.append(t)
+        btn_draft = ttk.Button(c, text="Entwurf erstellen")
+        btn_draft.pack(anchor="w", pady=(12, 0))
+        lab("Dein Text für dieses Produkt  ({produkt} = Produktname)")
+        tx = self.text_widget(c, 7)
+        tx.pack(fill="x")
+        tx.insert("1.0", o.get("text", ""))
+        info = ttk.Label(c, text="", style="Muted.TLabel", wraplength=600)
+        info.pack(anchor="w", pady=(4, 0))
+
+        def update_info(_e=None):
+            t = tx.get("1.0", "end").strip()
+            msg, warn = [], False
+            if not t:
+                msg.append("Noch kein eigener Text – dann wird dein Standardtext genommen.")
+            else:
+                msg.append(f"{len(t)} Zeichen")
+                if len(t) < 150:
+                    msg.append("etwas kurz – ein, zwei Sätze mehr zu deinem Alltag helfen")
+                    warn = True
+                if len(t) > 1200:
+                    msg.append("ziemlich lang – passt er nicht ins Formular, kürzt das Programm am Satzende")
+                    warn = True
+                k = engine.norm_text(t, (p["name"], v_short.get().strip()))
+                twin = next((x.get("name") or aid for aid, x in (person(self.cfg, pid).get("texts") or {}).items()
+                             if aid != p["aid"] and engine.norm_text(x.get("text"), (x.get("name"), x.get("short"))) == k), "")
+                if twin:
+                    msg.append(f"gleicher Text wie bei „{twin}“ – schreib lieber für jedes Produkt etwas Eigenes")
+                    warn = True
+            info.configure(text=" · ".join(msg), foreground=P["warn"] if warn else P["muted"])
+
+        def draft():
+            a = [t.get("1.0", "end").strip() for t in answers]
+            if not any(a):
+                messagebox.showinfo(APP_NAME, "Bitte zuerst mindestens eine der Fragen beantworten.", parent=win)
+                return
+            if tx.get("1.0", "end").strip() and not messagebox.askyesno(APP_NAME, "Den Text im Feld durch einen neuen Entwurf ersetzen?", parent=win):
+                return
+            tx.delete("1.0", "end")
+            tx.insert("1.0", engine.make_draft(p["name"], v_short.get().strip(), *a))
+            update_info()
+
+        def save():
+            text = tx.get("1.0", "end").strip()
+            if apply_after and not text:
+                messagebox.showinfo(APP_NAME, "Bitte erst einen Text schreiben – oder „Mit Standardtext bewerben“ wählen.", parent=win)
+                return
+            with self.cfg_lock:
+                texts = person(self.cfg, pid).setdefault("texts", {})
+                if text:
+                    texts[p["aid"]] = {"text": text, "a1": answers[0].get("1.0", "end").strip(), "a2": answers[1].get("1.0", "end").strip(),
+                                       "a3": answers[2].get("1.0", "end").strip(), "short": v_short.get().strip(), "name": p["name"], "time": int(time.time() * 1000)}
+                else:
+                    texts.pop(p["aid"], None)
+                save_config(self.cfg)
+            win.destroy()
+            self.render_home()
+            if apply_after:
+                self.open_apply(pid, p)
+
+        def standard():
+            if apply_after:
+                win.destroy()
+                self.open_apply(pid, p)
+                return
+            if not engine.own_text(person(self.cfg, pid), p["aid"]):
+                win.destroy()
+                return
+            if messagebox.askyesno(APP_NAME, "Eigenen Text für dieses Produkt löschen? Dann wird wieder dein Standardtext genommen.", parent=win):
+                with self.cfg_lock:
+                    person(self.cfg, pid).get("texts", {}).pop(p["aid"], None)
+                    save_config(self.cfg)
+                win.destroy()
+                self.render_home()
+
+        btn_draft.configure(command=draft)
+        tx.bind("<KeyRelease>", update_info)
+        r = self.row(c, pady=(14, 0))
+        ttk.Button(r, text="Speichern und bewerben" if apply_after else "Speichern", style="Accent.TButton", command=save).pack(side="left")
+        ttk.Button(r, text="Mit Standardtext bewerben" if apply_after else ("Eigenen Text löschen" if o.get("text") else "Abbrechen"),
+                   command=standard).pack(side="left", padx=6)
+        update_info()
+        return win
+
+    def write_text_selected(self):
+        s, p = self.selected_product()
         if p:
-            self.worker.submit("open", self.cfg["active"], p["url"], p["name"])
-            self.log(f"Öffne „{p['name']}“ mit Ausfüll-Hilfe")
+            self.text_dialog(self.cfg["active"], s, p)
+
+    def open_apply(self, pid, p):
+        self.worker.submit("open", pid, p["url"], p["name"], p["aid"])
+        self.log(f"Öffne „{p['name']}“ mit Ausfüll-Hilfe")
+
 
     def open_selected_page(self):
         s, p = self.selected_product()
@@ -989,7 +1140,21 @@ class App:
         n = self.count(items)
         if not n:
             return
-        who = "für alle Personen nacheinander" if everyone else (f"als {self.me()['label']}" if len(self.cfg["persons"]) > 1 else "")
+        multi = len(self.cfg["persons"]) > 1
+        rows = []
+        for per in self.cfg["persons"]:
+            mine = [{"aid": x["aid"], "name": x["name"]} for x in items if not x.get("login") and x["person"] == per["id"]]
+            iss = engine.text_issues(per, mine) if mine else {}
+            for x in mine:
+                if x["aid"] in iss:
+                    kind, other = iss[x["aid"]]
+                    rows.append(f"• {(per['label'] + ': ') if multi else ''}{x['name'][:48]} – " + (f"gleicher Text wie „{other[:36]}“" if kind == "dup" else "Standardtext"))
+        if rows and not messagebox.askyesno(APP_NAME, f"Ausgewählt wird, wer gut zum Produkt passt. {len(rows)} von {n} Bewerbungen haben noch keinen eigenen Text:\n\n"
+                                            + "\n".join(rows[:10]) + ("\n…" if len(rows) > 10 else "")
+                                            + "\n\nTipp: Produkt in der Liste wählen und „Text schreiben“ klicken"
+                                            + (" (für andere Personen vorher oben die Person wechseln)" if multi else "") + ".\n\nTrotzdem mit Standardtext starten?"):
+            return
+        who = "für alle Personen nacheinander" if everyone else (f"als {self.me()['label']}" if multi else "")
         if self.var_probe.get():
             q = f"Probelauf für {n} Produkt(e) {who}?\n\nDas Programm meldet an und füllt alles aus, schickt aber NICHTS ab. Am Ende siehst du einen Bericht."
         else:
