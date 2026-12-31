@@ -33,6 +33,10 @@ jobs:
         run: |
           python -c "import engine; assert engine.countdown_ms('61 Tage 23 Stunden 18 Minuten') > 0; print(engine.name_from_url('https://www.mediamarkt.de/de/product/_bosch-bcrdw3bx-saugroboter-3006992.html'))"
 
+      - name: Lizenzabfrage testen
+        working-directory: windows
+        run: python -X utf8 -c "import fox_lizenz; fox_lizenz.selbsttest()"
+
       - name: EXE bauen
         working-directory: windows
         run: pyinstaller --onefile --noconsole --name FoxTestpilot --icon fox.ico --add-data "poll.js;." --add-data "login.js;." --add-data "autofill.js;." --add-data "fox.ico;." --collect-all playwright --collect-all winotify --hidden-import pystray._win32 foxtestpilot.py
